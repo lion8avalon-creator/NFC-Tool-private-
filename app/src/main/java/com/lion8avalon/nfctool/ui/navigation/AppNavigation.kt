@@ -1,0 +1,91 @@
+package com.lion8avalon.nfctool.ui.navigation
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.lion8avalon.nfctool.MainViewModel
+import com.lion8avalon.nfctool.ui.screens.DatabaseScreen
+import com.lion8avalon.nfctool.ui.screens.HomeScreen
+import com.lion8avalon.nfctool.ui.screens.LogScreen
+import com.lion8avalon.nfctool.ui.screens.ToolsScreen
+
+sealed class Destination(val route: String, val label: String, val icon: ImageVector) {
+    object Home : Destination("home", "Головна", Icons.Filled.Home)
+    object Tools : Destination("tools", "Інструменти", Icons.Filled.Build)
+    object Database : Destination("database", "База", Icons.Filled.Storage)
+    object Log : Destination("log", "Лог", Icons.Filled.History)
+}
+
+private val tabs = listOf(Destination.Home, Destination.Tools, Destination.Database, Destination.Log)
+
+@Composable
+fun AppNavigation(
+    viewModel: MainViewModel,
+    onRead: () -> Unit,
+    onWrite: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val navController = rememberNavController()
+    val uiState by viewModel.uiState.collectAsState()
+    val scans by viewModel.scans.collectAsState(initial = emptyList())
+    val log by viewModel.log.collectAsState(initial = emptyList())
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentDestination = navBackStackEntry?.destination
+                tabs.forEach { destination ->
+                    NavigationBarItem(
+                        icon = { Icon(destination.icon, contentDescription = destination.label) },
+                        label = { Text(destination.label) },
+                        selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true,
+                        onClick = {
+                            navController.navigate(destination.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = Destination.Home.route,
+            modifier = Modifier.padding(padding)
+        ) {
+            composable(Destination.Home.route) {
+                HomeScreen(
+                    state = uiState.copy(totalInDb = scans.size),
+                    onRead = onRead,
+                    onWrite = onWrite,
+                    onCancel = onCancel
+                )
+            }
+            composable(Destination.Tools.route) { ToolsScreen() }
+            composable(Destination.Database.route) { DatabaseScreen(records = scans) }
+            composable(Destination.Log.route) { LogScreen(entries = log) }
+        }
+    }
+}

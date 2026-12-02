@@ -1,0 +1,23 @@
+package com.lion8avalon.nfctool.ui
+
+import com.lion8avalon.nfctool.nfc.SectorResult
+import com.lion8avalon.nfctool.nfc.TagInfo
+
+/** Поточний режим очікування/обробки тега на головному екрані. */
+enum class ScanMode { NONE, READING, WRITING }
+
+/** Стан після завершення операції з тегом — для показу користувачу й запису в лог/базу. */
+data class LastOperationResult(
+    val success: Boolean,
+    val tagInfo: TagInfo? = null,
+    val sectors: List<SectorResult>? = null,
+    val message: String
+)
+
+data class NfcUiState(
+    val mode: ScanMode = ScanMode.NONE,
+    val lastResult: LastOperationResult? = null,
+    val totalScanned: Int = 0,
+    val totalWritten: Int = 0,
+    val totalInDb: Int = 0
+)
