@@ -8,6 +8,7 @@ data class TagInfo(
     val sak: String? = null,
     val isNdef: Boolean = false,
     val ndefRecords: List<String> = emptyList(),
+    val rawNdefBytes: ByteArray? = null,
     val isMifareClassic: Boolean = false,
     val mifareSectorCount: Int = 0
 )

@@ -71,10 +71,9 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        when (state.mode) {
-            ScanMode.READING -> Text("Піднесіть мітку до телефону...", color = NeonCyan)
-            ScanMode.WRITING -> Text("Піднесіть мітку для запису...", color = NeonPurple)
-            ScanMode.NONE -> Unit
+        state.operationLabel?.let { label ->
+            val color = if (state.mode == ScanMode.WRITING) NeonPurple else NeonCyan
+            Text(label, color = color)
         }
 
         Spacer(modifier = Modifier.height(24.dp))

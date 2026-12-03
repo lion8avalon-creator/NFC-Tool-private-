@@ -10,7 +10,10 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.MifareClassic
 import android.nfc.tech.Ndef
+import android.nfc.tech.NdefFormatable
 import com.lion8avalon.nfctool.nfc.mifare.MifareClassicReader
+import com.lion8avalon.nfctool.nfc.mifare.MifareClassicWriter
+import com.lion8avalon.nfctool.nfc.mifare.WriteSummary
 
 /**
  * Обгортка над NfcAdapter: foreground dispatch (щоб тег ловив саме відкритий екран,
@@ -50,12 +53,14 @@ class NfcManager(private val activity: Activity) {
         val techList = tag.techList.map { it.substringAfterLast('.') }
 
         var ndefRecordsText = emptyList<String>()
+        var rawNdef: ByteArray? = null
         var isNdef = false
         try {
             Ndef.get(tag)?.let { ndef ->
                 isNdef = true
                 val message = ndef.cachedNdefMessage ?: ndef.ndefMessage
                 ndefRecordsText = message?.records?.map { decodeNdefRecord(it) } ?: emptyList()
+                rawNdef = message?.toByteArray()
             }
         } catch (_: Exception) {
         }
@@ -75,6 +80,7 @@ class NfcManager(private val activity: Activity) {
             techList = techList,
             isNdef = isNdef,
             ndefRecords = ndefRecordsText,
+            rawNdefBytes = rawNdef,
             isMifareClassic = isMifare,
             mifareSectorCount = sectorCount
         )
@@ -86,40 +92,72 @@ class NfcManager(private val activity: Activity) {
         return MifareClassicReader.readAll(mifare)
     }
 
-    /** Запис простого текстового NDEF-повідомлення на тег. */
-    fun writeNdefText(tag: Tag, text: String): Boolean {
-        val ndef = Ndef.get(tag) ?: return false
+    /** Запис довільного NDEF-повідомлення ("Генератор NDEF-записів", клонування NDEF-тегів). */
+    fun writeNdefMessage(tag: Tag, message: NdefMessage): Boolean {
+        val existing = Ndef.get(tag)
+        if (existing != null) {
+            return try {
+                existing.connect()
+                if (!existing.isWritable) return false
+                if (message.toByteArray().size > existing.maxSize) return false
+                existing.writeNdefMessage(message)
+                true
+            } catch (e: Exception) {
+                false
+            } finally {
+                try { existing.close() } catch (_: Exception) {}
+            }
+        }
+        // Тег ще не відформатований під NDEF — пробуємо NdefFormatable.
+        val formatable = NdefFormatable.get(tag) ?: return false
         return try {
-            val record = NdefRecord.createTextRecord("uk", text)
-            val message = NdefMessage(arrayOf(record))
-            ndef.connect()
-            if (!ndef.isWritable) return false
-            if (message.toByteArray().size > ndef.maxSize) return false
-            ndef.writeNdefMessage(message)
+            formatable.connect()
+            formatable.format(message)
             true
         } catch (e: Exception) {
             false
         } finally {
-            try { ndef.close() } catch (_: Exception) {}
+            try { formatable.close() } catch (_: Exception) {}
         }
     }
 
-    /** Запис URL як NDEF. */
-    fun writeNdefUri(tag: Tag, uri: String): Boolean {
-        val ndef = Ndef.get(tag) ?: return false
+    /** Запис контенту, зібраного "Генератором NDEF-записів". */
+    fun writeContent(tag: Tag, content: WriteContent): Boolean =
+        writeNdefMessage(tag, NdefBuilder.build(content))
+
+    /** Стирання NDEF-вмісту мітки (безпечне форматування: порожнє повідомлення). */
+    fun formatNdef(tag: Tag): Boolean {
+        val ndef = Ndef.get(tag)
         return try {
-            val record = NdefRecord.createUri(uri)
-            val message = NdefMessage(arrayOf(record))
-            ndef.connect()
-            if (!ndef.isWritable) return false
-            if (message.toByteArray().size > ndef.maxSize) return false
-            ndef.writeNdefMessage(message)
-            true
+            if (ndef != null) {
+                ndef.connect()
+                if (!ndef.isWritable) return false
+                ndef.writeNdefMessage(NdefMessage(arrayOf(NdefRecord(NdefRecord.TNF_EMPTY, ByteArray(0), ByteArray(0), ByteArray(0)))))
+                true
+            } else {
+                val formatable = NdefFormatable.get(tag) ?: return false
+                formatable.connect()
+                formatable.format(null)
+                formatable.close()
+                true
+            }
         } catch (e: Exception) {
             false
         } finally {
-            try { ndef.close() } catch (_: Exception) {}
+            try { ndef?.close() } catch (_: Exception) {}
         }
+    }
+
+    /** Фабричне форматування MIFARE Classic — лише для секторів з уже відомим ключем. */
+    fun formatMifareFactory(tag: Tag, sectors: List<SectorResult>): WriteSummary? {
+        val mifare = MifareClassic.get(tag) ?: return null
+        return MifareClassicWriter.formatFactory(mifare, sectors)
+    }
+
+    /** Записує раніше прочитаний дамп (з редактора/клонування) на тег того ж типу. */
+    fun writeMifareDump(tag: Tag, sectors: List<SectorResult>): WriteSummary? {
+        val mifare = MifareClassic.get(tag) ?: return null
+        return MifareClassicWriter.writeDump(mifare, sectors)
     }
 
     private fun decodeNdefRecord(record: NdefRecord): String {

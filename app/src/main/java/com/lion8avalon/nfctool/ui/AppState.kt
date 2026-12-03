@@ -16,6 +16,7 @@ data class LastOperationResult(
 
 data class NfcUiState(
     val mode: ScanMode = ScanMode.NONE,
+    val operationLabel: String? = null,
     val lastResult: LastOperationResult? = null,
     val totalScanned: Int = 0,
     val totalWritten: Int = 0,

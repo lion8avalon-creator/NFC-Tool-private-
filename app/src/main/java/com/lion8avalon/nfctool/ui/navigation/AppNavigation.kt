@@ -84,7 +84,7 @@ fun AppNavigation(
                     onCancel = onCancel
                 )
             }
-            composable(Destination.Tools.route) { ToolsScreen() }
+            composable(Destination.Tools.route) { ToolsScreen(viewModel = viewModel) }
             composable(Destination.Database.route) { DatabaseScreen(records = scans) }
             composable(Destination.Log.route) { LogScreen(entries = log) }
         }
