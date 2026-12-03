@@ -8,16 +8,37 @@ android {
     namespace = "com.lion8avalon.nfctool"
     compileSdk = 34
 
+    // Номер збірки CI (GITHUB_RUN_NUMBER) — зростає автоматично з кожним пушем у main.
+    // Використовується і як versionCode (щоб кожна нова збірка коректно оновлювала попередню),
+    // і як "версія" для автооновлення — без ручного бампу.
+    val ciBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+    val resolvedVersionCode = if (ciBuildNumber > 0) ciBuildNumber else 1
+
+    // Щоб APK кожної нової збірки накатувався поверх попередньої (а не вимагав видалення
+    // старої), усі збірки мають бути підписані ОДНИМ і тим самим ключем. За замовчуванням
+    // Gradle генерує новий debug-ключ на кожній свіжій машині CI — тому підміняємо його
+    // постійним ключем, збереженим у секреті CI (KEYSTORE_BASE64). Без цього секрета (локальна
+    // збірка) усе падає назад на звичайний debug-підпис.
+    val ciKeystorePath = System.getenv("KEYSTORE_PATH")
+
+    signingConfigs {
+        if (ciKeystorePath != null) {
+            create("ci") {
+                storeFile = file(ciKeystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.lion8avalon.nfctool"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = resolvedVersionCode
+        versionName = "0.1.$resolvedVersionCode"
 
-        // Номер збірки CI (GITHUB_RUN_NUMBER) — зростає автоматично з кожним пушем у main,
-        // використовується як "версія" для автооновлення замість ручного бампу versionCode.
-        val ciBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
         buildConfigField("int", "BUILD_NUMBER", "$ciBuildNumber")
 
         // Токен для читання приватних релізів GitHub (секрет CI UPDATE_TOKEN), вбудовується лише
@@ -27,9 +48,17 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (ciKeystorePath != null) {
+                signingConfig = signingConfigs.getByName("ci")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (ciKeystorePath != null) {
+                signingConfig = signingConfigs.getByName("ci")
+            }
         }
     }
 

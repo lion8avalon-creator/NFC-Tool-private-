@@ -27,9 +27,19 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Decode signing keystore
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/nfctool-update.keystore"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/nfctool-update.keystore" >> "$GITHUB_ENV"
+          fi
+
       - name: Build debug APK
         env:
           UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
+          KEYSTORE_PASSWORD: "nfctool-update-2026"
+          KEY_ALIAS: "nfctool"
+          KEY_PASSWORD: "nfctool-update-2026"
         run: gradle assembleDebug --no-daemon
 
       - name: Upload debug APK
