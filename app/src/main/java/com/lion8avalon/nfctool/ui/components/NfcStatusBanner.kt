@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.NfcOff
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,7 +37,7 @@ fun NfcStatusBanner(status: NfcStatus) {
         colors = CardDefaults.cardColors(containerColor = NeonRed.copy(alpha = 0.14f))
     ) {
         Row(modifier = Modifier.padding(12.dp)) {
-            Icon(Icons.Filled.NfcOff, contentDescription = null, tint = NeonRed)
+            Icon(Icons.Filled.Warning, contentDescription = null, tint = NeonRed)
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (!status.available) {
