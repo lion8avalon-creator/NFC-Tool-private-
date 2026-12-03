@@ -14,6 +14,16 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0"
+
+        // Номер збірки CI (GITHUB_RUN_NUMBER) — зростає автоматично з кожним пушем у main,
+        // використовується як "версія" для автооновлення замість ручного бампу versionCode.
+        val ciBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        buildConfigField("int", "BUILD_NUMBER", "$ciBuildNumber")
+
+        // Токен для читання приватних релізів GitHub (секрет CI UPDATE_TOKEN), вбудовується лише
+        // під час збірки в Actions — у коді репозиторію значення немає.
+        val updateToken = System.getenv("UPDATE_TOKEN") ?: ""
+        buildConfigField("String", "UPDATE_TOKEN", "\"$updateToken\"")
     }
 
     buildTypes {
@@ -32,6 +42,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"

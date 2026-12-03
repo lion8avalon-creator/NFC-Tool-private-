@@ -15,8 +15,10 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +33,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.lion8avalon.nfctool.MainViewModel
+import com.lion8avalon.nfctool.ui.theme.NeonCyan
+import com.lion8avalon.nfctool.update.UpdateUiState
 
 private data class ToolItem(
     val title: String,
@@ -47,7 +51,8 @@ private val tools = listOf(
     ToolItem("Генератор NDEF-записів", "Текст, URL, Wi-Fi, контакт — створення мітки з нуля", Icons.Filled.Storage, "generator"),
     ToolItem("Зчитати пам'ять", "Повний дамп сторінок MIFARE Ultralight/NTAG", Icons.Filled.Memory, "memory"),
     ToolItem("Пароль NTAG", "Встановити або зняти пароль (NTAG213/215/216)", Icons.Filled.Password, "password"),
-    ToolItem("Розширені команди NFC", "Надсилання довільної hex-команди тегу напряму", Icons.Filled.Terminal, "raw")
+    ToolItem("Розширені команди NFC", "Надсилання довільної hex-команди тегу напряму", Icons.Filled.Terminal, "raw"),
+    ToolItem("Оновлення додатку", "Перевірити та встановити нову версію з GitHub", Icons.Filled.SystemUpdate, "update")
 )
 
 @Composable
@@ -55,7 +60,11 @@ fun ToolsScreen(viewModel: MainViewModel) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = "list") {
         composable("list") {
-            ToolsListScreen(onOpen = { route -> navController.navigate(route) })
+            val updateState by viewModel.updateState.collectAsState()
+            ToolsListScreen(
+                updateState = updateState,
+                onOpen = { route -> navController.navigate(route) }
+            )
         }
         composable("keys") {
             val uiState by viewModel.uiState.collectAsState()
@@ -103,17 +112,41 @@ fun ToolsScreen(viewModel: MainViewModel) {
         composable("raw") {
             RawCommandScreen(onSend = { hex -> viewModel.startRawCommand(hex) })
         }
+        composable("update") {
+            val updateState by viewModel.updateState.collectAsState()
+            UpdateScreen(
+                state = updateState,
+                onCheck = { viewModel.checkForUpdate() },
+                onDownload = { viewModel.downloadUpdate() },
+                onInstall = { viewModel.installUpdate() }
+            )
+        }
     }
 }
 
 @Composable
-private fun ToolsListScreen(onOpen: (String) -> Unit) {
+private fun ToolsListScreen(updateState: UpdateUiState, onOpen: (String) -> Unit) {
     Column(modifier = Modifier.padding(horizontal = 12.dp)) {
         Text(
             text = "Інструменти",
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(vertical = 16.dp, horizontal = 8.dp)
         )
+        if (updateState is UpdateUiState.Available) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                colors = CardDefaults.cardColors(containerColor = NeonCyan.copy(alpha = 0.12f))
+            ) {
+                ListItem(
+                    headlineContent = { Text("Доступне оновлення: ${updateState.info.releaseName}") },
+                    supportingContent = { Text("Натисніть, щоб перейти до завантаження") },
+                    leadingContent = { Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = NeonCyan) },
+                    modifier = Modifier.clickable { onOpen("update") }
+                )
+            }
+        }
         LazyColumn {
             items(tools) { tool ->
                 Card(

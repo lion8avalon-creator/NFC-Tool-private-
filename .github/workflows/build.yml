@@ -10,6 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,6 +28,8 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build debug APK
+        env:
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
         run: gradle assembleDebug --no-daemon
 
       - name: Upload debug APK
@@ -33,3 +37,14 @@ jobs:
         with:
           name: nfc-tool-debug
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Create GitHub Release with APK (для автооновлення в додатку)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: "Build ${{ github.run_number }}"
+          body: "Автоматична збірка з коміту ${{ github.sha }}"
+          files: app/build/outputs/apk/debug/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

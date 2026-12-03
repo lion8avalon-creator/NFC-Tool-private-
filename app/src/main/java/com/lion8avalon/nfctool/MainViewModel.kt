@@ -17,6 +17,12 @@ import com.lion8avalon.nfctool.ui.NfcUiState
 import com.lion8avalon.nfctool.ui.PendingWrite
 import com.lion8avalon.nfctool.ui.ScanMode
 import com.lion8avalon.nfctool.ui.isRepeatable
+import com.lion8avalon.nfctool.update.ApkDownloader
+import com.lion8avalon.nfctool.update.ApkInstaller
+import com.lion8avalon.nfctool.update.UpdateChecker
+import com.lion8avalon.nfctool.update.UpdateResult
+import com.lion8avalon.nfctool.update.UpdateUiState
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,11 +38,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(NfcUiState())
     val uiState: StateFlow<NfcUiState> = _uiState.asStateFlow()
 
+    private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
+    private var downloadedApkFile: File? = null
+
     val scans = repository.observeScans()
     val log = repository.observeLog()
 
     private var pendingWrite: PendingWrite? = null
     private var pendingLabel: String? = null
+
+    init {
+        // Тиха перевірка оновлень при старті — користувач побачить результат,
+        // якщо зайде на вкладку "Інструменти" > "Оновлення додатку".
+        checkForUpdate()
+    }
+
+    fun checkForUpdate() {
+        _updateState.value = UpdateUiState.Checking
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { UpdateChecker.check() }
+            _updateState.value = when (result) {
+                is UpdateResult.Available -> UpdateUiState.Available(result.info)
+                is UpdateResult.UpToDate -> UpdateUiState.UpToDate
+                is UpdateResult.Error -> UpdateUiState.Error(result.message)
+            }
+        }
+    }
+
+    fun downloadUpdate() {
+        val current = _updateState.value
+        if (current !is UpdateUiState.Available) return
+        _updateState.value = UpdateUiState.Downloading
+        viewModelScope.launch {
+            val destFile = File(getApplication<Application>().cacheDir, "nfc-tool-update.apk")
+            val ok = withContext(Dispatchers.IO) { ApkDownloader.download(current.info, destFile) }
+            _updateState.value = if (ok) {
+                downloadedApkFile = destFile
+                UpdateUiState.ReadyToInstall
+            } else {
+                UpdateUiState.Error("Не вдалось завантажити оновлення")
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val file = downloadedApkFile ?: return
+        ApkInstaller.install(getApplication(), file)
+    }
 
     fun startReading() {
         _uiState.value = _uiState.value.copy(
