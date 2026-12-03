@@ -17,7 +17,8 @@ fun FormatScreen(
     sectors: List<SectorResult>?,
     isMifare: Boolean,
     onFormatNdef: () -> Unit,
-    onFormatMifare: (List<SectorResult>) -> Unit
+    onFormatMifare: (List<SectorResult>) -> Unit,
+    onLockNdef: () -> Unit
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
@@ -29,6 +30,18 @@ fun FormatScreen(
         Text("Очистити NDEF-вміст (безпечно для будь-якої NDEF-мітки):")
         Button(onClick = onFormatNdef, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Text("Стерти NDEF")
+        }
+
+        Text(
+            "Заблокувати мітку назавжди в режим \"лише читання\" — записати на неї вже НІКОЛИ не вийде:",
+            color = NeonRed,
+            modifier = Modifier.padding(top = 20.dp)
+        )
+        Button(
+            onClick = onLockNdef,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        ) {
+            Text("Заблокувати мітку (НЕЗВОРОТНО)")
         }
 
         if (isMifare && !sectors.isNullOrEmpty()) {

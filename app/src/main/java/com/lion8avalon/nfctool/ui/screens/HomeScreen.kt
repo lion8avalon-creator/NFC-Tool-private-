@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,7 +35,8 @@ fun HomeScreen(
     state: NfcUiState,
     onRead: () -> Unit,
     onWrite: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onToggleRepeat: (Boolean) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -84,7 +86,15 @@ fun HomeScreen(
             StatTile("У базі", state.totalInDb.toString())
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text("Копіювати багато разів", style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = state.repeatEnabled, onCheckedChange = onToggleRepeat)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         state.lastResult?.let { result ->
             Card(

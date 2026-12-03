@@ -11,10 +11,12 @@ import com.lion8avalon.nfctool.nfc.NfcManager
 import com.lion8avalon.nfctool.nfc.SectorResult
 import com.lion8avalon.nfctool.nfc.TagInfo
 import com.lion8avalon.nfctool.nfc.WriteContent
+import com.lion8avalon.nfctool.nfc.ultralight.NtagChipType
 import com.lion8avalon.nfctool.ui.LastOperationResult
 import com.lion8avalon.nfctool.ui.NfcUiState
 import com.lion8avalon.nfctool.ui.PendingWrite
 import com.lion8avalon.nfctool.ui.ScanMode
+import com.lion8avalon.nfctool.ui.isRepeatable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +36,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val log = repository.observeLog()
 
     private var pendingWrite: PendingWrite? = null
+    private var pendingLabel: String? = null
 
     fun startReading() {
         _uiState.value = _uiState.value.copy(
@@ -50,22 +53,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startWriteContent(content: WriteContent) {
         pendingWrite = PendingWrite.Content(content)
-        _uiState.value = _uiState.value.copy(
-            mode = ScanMode.WRITING,
-            operationLabel = "Піднесіть мітку для запису...",
-            lastResult = null
-        )
+        pendingLabel = "Піднесіть мітку для запису..."
+        _uiState.value = _uiState.value.copy(mode = ScanMode.WRITING, operationLabel = pendingLabel, lastResult = null)
     }
 
     /** Клонування: джерело вже прочитане (lastResult). Чекаємо тег-ціль. */
     fun startClone() {
         val last = _uiState.value.lastResult?.tagInfo ?: return
         pendingWrite = PendingWrite.CloneSource(last, _uiState.value.lastResult?.sectors)
-        _uiState.value = _uiState.value.copy(
-            mode = ScanMode.WRITING,
-            operationLabel = "Піднесіть мітку-ЦІЛЬ для копіювання...",
-            lastResult = null
-        )
+        pendingLabel = "Піднесіть мітку-ЦІЛЬ для копіювання..."
+        _uiState.value = _uiState.value.copy(mode = ScanMode.WRITING, operationLabel = pendingLabel, lastResult = null)
     }
 
     /** Запис відредагованого дампу назад на тег (той самий, з якого читали). */
@@ -96,8 +93,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun startLockNdef() {
+        pendingWrite = PendingWrite.LockNdef
+        _uiState.value = _uiState.value.copy(
+            mode = ScanMode.WRITING,
+            operationLabel = "Піднесіть мітку для блокування (НЕЗВОРОТНО)...",
+            lastResult = null
+        )
+    }
+
+    fun startSetUltralightPassword(chip: NtagChipType, password: String) {
+        pendingWrite = PendingWrite.SetUltralightPassword(chip, password.toByteArray(Charsets.UTF_8))
+        _uiState.value = _uiState.value.copy(
+            mode = ScanMode.WRITING,
+            operationLabel = "Піднесіть ${chip.label} для встановлення пароля...",
+            lastResult = null
+        )
+    }
+
+    fun startRemoveUltralightPassword(chip: NtagChipType, currentPassword: String) {
+        pendingWrite = PendingWrite.RemoveUltralightPassword(chip, currentPassword.toByteArray(Charsets.UTF_8))
+        _uiState.value = _uiState.value.copy(
+            mode = ScanMode.WRITING,
+            operationLabel = "Піднесіть ${chip.label} для зняття пароля...",
+            lastResult = null
+        )
+    }
+
+    fun startRawCommand(hex: String) {
+        pendingWrite = PendingWrite.RawCommand(hex)
+        _uiState.value = _uiState.value.copy(
+            mode = ScanMode.WRITING,
+            operationLabel = "Піднесіть мітку для надсилання команди...",
+            lastResult = null
+        )
+    }
+
+    fun toggleRepeat(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(repeatEnabled = enabled)
+    }
+
     fun cancelScan() {
         pendingWrite = null
+        pendingLabel = null
         _uiState.value = _uiState.value.copy(mode = ScanMode.NONE, operationLabel = null)
     }
 
@@ -120,12 +158,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val sectors = if (info.isMifareClassic) {
             withContext(Dispatchers.IO) { nfcManager.readMifareClassicFull(tag)?.first }
         } else null
+        val ultralightPages = if (!info.isMifareClassic && info.techList.any { it.contains("Ultralight") }) {
+            withContext(Dispatchers.IO) { nfcManager.readUltralightFull(tag) }
+        } else null
 
         repository.saveScan(info, sectors)
         repository.log(
             LogLevel.SUCCESS, "READ",
             "Прочитано тег: ${info.techList.joinToString(", ")}" +
-                if (info.isMifareClassic) "; секторів: ${info.mifareSectorCount}" else "",
+                (if (info.isMifareClassic) "; секторів: ${info.mifareSectorCount}" else "") +
+                (if (ultralightPages != null) "; сторінок: ${ultralightPages.size}" else ""),
             info.uidHex
         )
 
@@ -136,6 +178,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 success = true,
                 tagInfo = info,
                 sectors = sectors,
+                ultralightPages = ultralightPages,
                 message = "Мітку прочитано (UID ${info.uidHex})"
             ),
             totalScanned = _uiState.value.totalScanned + 1
@@ -193,9 +236,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     finishWrite(nfcManager, tag, false, "Немає даних джерела для клонування", "CLONE")
                 }
             }
+            is PendingWrite.LockNdef -> {
+                val ok = withContext(Dispatchers.IO) { nfcManager.lockNdef(tag) }
+                finishWrite(nfcManager, tag, ok, if (ok) "Мітку заблоковано (тільки читання)" else "Не вдалось заблокувати — мітка вже заблокована або не підтримує lock", "LOCK")
+            }
+            is PendingWrite.SetUltralightPassword -> {
+                val result = withContext(Dispatchers.IO) { nfcManager.setUltralightPassword(tag, pending.chip, pending.password) }
+                finishWrite(nfcManager, tag, result.success, result.message, "PASSWORD")
+            }
+            is PendingWrite.RemoveUltralightPassword -> {
+                val result = withContext(Dispatchers.IO) { nfcManager.removeUltralightPassword(tag, pending.chip, pending.currentPassword) }
+                finishWrite(nfcManager, tag, result.success, result.message, "PASSWORD")
+            }
+            is PendingWrite.RawCommand -> {
+                val response = withContext(Dispatchers.IO) { nfcManager.sendRawCommand(tag, pending.hex) }
+                finishWrite(
+                    nfcManager, tag, response != null,
+                    if (response != null) "Відповідь: $response" else "Немає відповіді або мітка не підтримує NfcA",
+                    "RAW"
+                )
+            }
             null -> Unit
         }
-        pendingWrite = null
+
+        val repeat = _uiState.value.repeatEnabled && pendingWrite?.isRepeatable() == true
+        if (!repeat) {
+            pendingWrite = null
+            pendingLabel = null
+        } else {
+            _uiState.value = _uiState.value.copy(mode = ScanMode.WRITING, operationLabel = pendingLabel)
+        }
     }
 
     private suspend fun finishWrite(nfcManager: NfcManager, tag: Tag, ok: Boolean, message: String, operation: String) {

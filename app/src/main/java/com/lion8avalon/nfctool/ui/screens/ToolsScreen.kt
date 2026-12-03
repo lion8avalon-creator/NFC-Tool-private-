@@ -10,8 +10,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -40,7 +44,10 @@ private val tools = listOf(
     ToolItem("Редактор дампу", "Перегляд і ручна правка секторів/блоків прочитаної картки", Icons.Filled.Edit, "dump"),
     ToolItem("Клонування / дублікат", "Копіювання останньої прочитаної мітки на іншу", Icons.Filled.ContentCopy, "clone"),
     ToolItem("Форматування мітки", "Очищення NDEF-вмісту або фабричне форматування MIFARE", Icons.Filled.RestartAlt, "format"),
-    ToolItem("Генератор NDEF-записів", "Текст, URL, Wi-Fi, контакт — створення мітки з нуля", Icons.Filled.Storage, "generator")
+    ToolItem("Генератор NDEF-записів", "Текст, URL, Wi-Fi, контакт — створення мітки з нуля", Icons.Filled.Storage, "generator"),
+    ToolItem("Зчитати пам'ять", "Повний дамп сторінок MIFARE Ultralight/NTAG", Icons.Filled.Memory, "memory"),
+    ToolItem("Пароль NTAG", "Встановити або зняти пароль (NTAG213/215/216)", Icons.Filled.Password, "password"),
+    ToolItem("Розширені команди NFC", "Надсилання довільної hex-команди тегу напряму", Icons.Filled.Terminal, "raw")
 )
 
 @Composable
@@ -76,11 +83,25 @@ fun ToolsScreen(viewModel: MainViewModel) {
                 sectors = uiState.lastResult?.sectors,
                 isMifare = uiState.lastResult?.tagInfo?.isMifareClassic == true,
                 onFormatNdef = { viewModel.startFormatNdef() },
-                onFormatMifare = { sectors -> viewModel.startFormatMifare(sectors) }
+                onFormatMifare = { sectors -> viewModel.startFormatMifare(sectors) },
+                onLockNdef = { viewModel.startLockNdef() }
             )
         }
         composable("generator") {
             NdefGeneratorScreen(onWrite = { content -> viewModel.startWriteContent(content) })
+        }
+        composable("memory") {
+            val uiState by viewModel.uiState.collectAsState()
+            MemoryDumpScreen(pages = uiState.lastResult?.ultralightPages)
+        }
+        composable("password") {
+            PasswordScreen(
+                onSetPassword = { chip, pwd -> viewModel.startSetUltralightPassword(chip, pwd) },
+                onRemovePassword = { chip, pwd -> viewModel.startRemoveUltralightPassword(chip, pwd) }
+            )
+        }
+        composable("raw") {
+            RawCommandScreen(onSend = { hex -> viewModel.startRawCommand(hex) })
         }
     }
 }

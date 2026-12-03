@@ -81,7 +81,8 @@ fun AppNavigation(
                     state = uiState.copy(totalInDb = scans.size),
                     onRead = onRead,
                     onWrite = onWrite,
-                    onCancel = onCancel
+                    onCancel = onCancel,
+                    onToggleRepeat = { viewModel.toggleRepeat(it) }
                 )
             }
             composable(Destination.Tools.route) { ToolsScreen(viewModel = viewModel) }
