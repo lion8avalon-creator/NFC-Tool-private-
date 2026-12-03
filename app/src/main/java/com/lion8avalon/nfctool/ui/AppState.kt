@@ -6,6 +6,9 @@ import com.lion8avalon.nfctool.nfc.TagInfo
 /** Поточний режим очікування/обробки тега на головному екрані. */
 enum class ScanMode { NONE, READING, WRITING }
 
+/** Стан NFC-адаптера телефону — показуємо банер, якщо недоступний чи вимкнутий. */
+data class NfcStatus(val available: Boolean = true, val enabled: Boolean = true)
+
 /** Стан після завершення операції з тегом — для показу користувачу й запису в лог/базу. */
 data class LastOperationResult(
     val success: Boolean,

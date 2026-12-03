@@ -1,6 +1,9 @@
 package com.lion8avalon.nfctool.ui.navigation
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.History
@@ -23,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.lion8avalon.nfctool.MainViewModel
+import com.lion8avalon.nfctool.ui.components.NfcStatusBanner
 import com.lion8avalon.nfctool.ui.screens.DatabaseScreen
 import com.lion8avalon.nfctool.ui.screens.HomeScreen
 import com.lion8avalon.nfctool.ui.screens.LogScreen
@@ -48,6 +52,7 @@ fun AppNavigation(
     val uiState by viewModel.uiState.collectAsState()
     val scans by viewModel.scans.collectAsState(initial = emptyList())
     val log by viewModel.log.collectAsState(initial = emptyList())
+    val nfcStatus by viewModel.nfcStatus.collectAsState()
 
     Scaffold(
         bottomBar = {
@@ -71,23 +76,26 @@ fun AppNavigation(
             }
         }
     ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = Destination.Home.route,
-            modifier = Modifier.padding(padding)
-        ) {
-            composable(Destination.Home.route) {
-                HomeScreen(
-                    state = uiState.copy(totalInDb = scans.size),
-                    onRead = onRead,
-                    onWrite = onWrite,
-                    onCancel = onCancel,
-                    onToggleRepeat = { viewModel.toggleRepeat(it) }
-                )
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            NfcStatusBanner(status = nfcStatus)
+            NavHost(
+                navController = navController,
+                startDestination = Destination.Home.route,
+                modifier = Modifier.weight(1f)
+            ) {
+                composable(Destination.Home.route) {
+                    HomeScreen(
+                        state = uiState.copy(totalInDb = scans.size),
+                        onRead = onRead,
+                        onWrite = onWrite,
+                        onCancel = onCancel,
+                        onToggleRepeat = { viewModel.toggleRepeat(it) }
+                    )
+                }
+                composable(Destination.Tools.route) { ToolsScreen(viewModel = viewModel) }
+                composable(Destination.Database.route) { DatabaseScreen(records = scans) }
+                composable(Destination.Log.route) { LogScreen(entries = log) }
             }
-            composable(Destination.Tools.route) { ToolsScreen(viewModel = viewModel) }
-            composable(Destination.Database.route) { DatabaseScreen(records = scans) }
-            composable(Destination.Log.route) { LogScreen(entries = log) }
         }
     }
 }

@@ -34,10 +34,18 @@ fun MemoryDumpScreen(pages: List<String>?) {
             "Сторінок: ${pages.size} (по 4 байти)",
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+            Text("Стор.", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 12.dp))
+            Text("Адреса", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 12.dp))
+            Text("Дані", style = MaterialTheme.typography.labelMedium)
+        }
+        Divider()
         LazyColumn {
             itemsIndexed(items = pages) { index, hex ->
+                val address = "0x%02X".format(index * 4)
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    Text("#$index: ", style = MaterialTheme.typography.bodyMedium)
+                    Text("#$index", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 12.dp))
+                    Text(address, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 12.dp))
                     Text(hex, style = MaterialTheme.typography.bodyMedium)
                 }
                 Divider()

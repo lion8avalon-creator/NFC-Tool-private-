@@ -57,6 +57,16 @@ class NfcManager(private val activity: Activity) {
         val uid = tag.id.toHex()
         val techList = tag.techList.map { it.substringAfterLast('.') }
 
+        var atqa: String? = null
+        var sak: String? = null
+        try {
+            NfcA.get(tag)?.let { nfcA ->
+                atqa = nfcA.atqa.toHex()
+                sak = "%02X".format(nfcA.sak.toInt() and 0xFF)
+            }
+        } catch (_: Exception) {
+        }
+
         var ndefRecordsText = emptyList<String>()
         var rawNdef: ByteArray? = null
         var isNdef = false
@@ -83,6 +93,8 @@ class NfcManager(private val activity: Activity) {
         return TagInfo(
             uidHex = uid,
             techList = techList,
+            atqa = atqa,
+            sak = sak,
             isNdef = isNdef,
             ndefRecords = ndefRecordsText,
             rawNdefBytes = rawNdef,

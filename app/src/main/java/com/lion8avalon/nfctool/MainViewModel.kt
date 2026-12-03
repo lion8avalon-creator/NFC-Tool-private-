@@ -13,6 +13,7 @@ import com.lion8avalon.nfctool.nfc.TagInfo
 import com.lion8avalon.nfctool.nfc.WriteContent
 import com.lion8avalon.nfctool.nfc.ultralight.NtagChipType
 import com.lion8avalon.nfctool.ui.LastOperationResult
+import com.lion8avalon.nfctool.ui.NfcStatus
 import com.lion8avalon.nfctool.ui.NfcUiState
 import com.lion8avalon.nfctool.ui.PendingWrite
 import com.lion8avalon.nfctool.ui.ScanMode
@@ -41,6 +42,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
     private var downloadedApkFile: File? = null
+
+    private val _nfcStatus = MutableStateFlow(NfcStatus())
+    val nfcStatus: StateFlow<NfcStatus> = _nfcStatus.asStateFlow()
+
+    fun updateNfcStatus(available: Boolean, enabled: Boolean) {
+        _nfcStatus.value = NfcStatus(available, enabled)
+    }
 
     val scans = repository.observeScans()
     val log = repository.observeLog()

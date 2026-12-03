@@ -115,6 +115,8 @@ fun HomeScreen(
                     result.tagInfo?.let { info ->
                         Spacer(modifier = Modifier.height(8.dp))
                         Text("UID: ${info.uidHex}", style = MaterialTheme.typography.bodyMedium)
+                        info.atqa?.let { Text("ATQA: $it", style = MaterialTheme.typography.bodyMedium) }
+                        info.sak?.let { Text("SAK: $it", style = MaterialTheme.typography.bodyMedium) }
                         Text("Технології: ${info.techList.joinToString(", ")}", style = MaterialTheme.typography.bodyMedium)
                         if (info.isMifareClassic) {
                             Text("MIFARE Classic, секторів: ${info.mifareSectorCount}", style = MaterialTheme.typography.bodyMedium)

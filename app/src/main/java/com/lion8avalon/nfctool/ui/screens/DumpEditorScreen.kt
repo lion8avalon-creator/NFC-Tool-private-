@@ -63,8 +63,12 @@ fun DumpEditorScreen(
                 Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 8.dp)) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text("Сектор ${sector.sectorIndex}", style = MaterialTheme.typography.titleMedium)
+                        // Абсолютний номер першого блоку сектора (MIFARE Classic 1K/4K: по 4 блоки на сектор).
+                        val firstAbsoluteBlock = sector.sectorIndex * 4
                         sector.blocks.forEachIndexed { bIndex, _ ->
                             val value = editedBlocks.value[sIndex][bIndex]
+                            val absoluteBlock = firstAbsoluteBlock + bIndex
+                            val address = "0x%02X".format(absoluteBlock * 16)
                             OutlinedTextField(
                                 value = value,
                                 onValueChange = { new ->
@@ -72,7 +76,7 @@ fun DumpEditorScreen(
                                     copy[sIndex][bIndex] = new.uppercase().filter { ch -> ch.isDigit() || ch in 'A'..'F' }
                                     editedBlocks.value = copy
                                 },
-                                label = { Text("Блок $bIndex") },
+                                label = { Text("Блок $bIndex (№$absoluteBlock, $address)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
                             )
